@@ -47,13 +47,24 @@ function activeEnemy(b){return b.enemies[b.enemyIndex];}
 function accuracySuccess(move,b,user,target){const levelPenalty=move.oneHitKo?Math.min(15,Math.max(0,target.level-user.level))*0.01:0;const effectiveAccuracy=Math.max(0,(move.accuracy??1)-levelPenalty);const evasion=target?.stages?.evasion||0;const accuracy=user?.stages?.accuracy||0;const net=evasion-accuracy;const factor=net>=0?3/(3+net):(3-net)/3;return roll(b.rng)<Math.min(1,(effectiveAccuracy+(user.accuracyBuff||0)-(move.oneHitKo?(user.wideLensAccuracyBuff||0)*0.5:0))*factor);}
 function critRate(p){return 0.06+0.0008*p.friendship;} // draft curve: 14% at friendship 100
 export function damageRoll(attacker,defender,move,{rng=Math.random}={}) {
-  const atk=effectiveStat(attacker,'attack')*(attacker.status?.type==='burn'?0.5:1), def=effectiveStat(defender,'defense')*(defender.defenseBuffMultiplier||1);
+  // Super Critical is a fixed 3 percentage-point share of the existing crit rate.
+  // Scope Lens, Dire Hit and high-crit moves only increase the ordinary crit share.
+  const totalCritChance=Math.max(0,Math.min(1,critRate(attacker)*(move.critMultiplier??1)+(attacker.critBuff||0)));
+  const superChance=Math.min(0.03,totalCritChance);
+  const critRoll=roll(rng);
+  const superCritical=critRoll<superChance;
+  const critical=critRoll<totalCritChance;
+  const atk=effectiveStat(attacker,'attack')*(attacker.status?.type==='burn'?0.5:1);
+  // Only positive defense *stages* are ignored by Super Critical.
+  // Negative stages, Eviolite/passive defense buffs and Light Screen still apply.
+  const defenseStage=defender.stages?.defense||0;
+  const effectiveDefenseStage=superCritical?Math.min(0,defenseStage):defenseStage;
+  const def=Math.max(1,Math.floor(defender.stats.defense*stageMultiplier(effectiveDefenseStage)))*(defender.defenseBuffMultiplier||1);
   const levelFactor=Math.floor(2*attacker.level/5)+2;
   const raw=Math.floor(levelFactor*move.power*atk*(attacker.attackBuffMultiplier||1)/Math.max(1,def)/50)+2;
-  const critical=roll(rng)<Math.min(1,critRate(attacker)*(move.critMultiplier??1)+(attacker.critBuff||0));
   const variance=RULES.randomMin+(1-RULES.randomMin)*roll(rng);
-  // 화력보정: 최종 일반 공격 데미지에 1.2배 적용 (소수점 버림).
-  return {damage:Math.max(1,Math.floor(raw*(critical?RULES.criticalMultiplier:1)*variance*(defender.sideShieldTurns>0?0.5:1)*1.2)),critical};
+  // Both critical variants use 1.5x; all non-stage defenses still apply.
+  return {damage:Math.max(1,Math.floor(raw*(critical?RULES.criticalMultiplier:1)*variance*(defender.sideShieldTurns>0?0.5:1)*1.2)),critical,superCritical};
 }
 function afflict(target,type,b){
   if(target.status) {say(b,`${target.name}에게는 이미 상태이상이 있다.`);return false;}
@@ -156,19 +167,19 @@ function executeMove(b,user,target,moveId,fromSleepTalk=false){
     if(move.multiHit){
       const hits=move.multiHit.min+Math.floor(roll(b.rng)*(move.multiHit.max-move.multiHit.min+1));let landed=0;
       for(let i=0;i<hits&&isAlive(target);i++){
-        const {damage,critical}=damageRoll(user,target,{...move,power:Math.round(scaledPower)},{rng:b.rng});
+        const {damage,critical,superCritical}=damageRoll(user,target,{...move,power:Math.round(scaledPower)},{rng:b.rng});
         const actual=applyAttackDamage(b,target,damage);damageDealt+=actual;landed++;if(user.shellBell&&actual>0){const healed=Math.min(user.stats.hp-user.hp,Math.max(1,Math.floor(actual*0.05*(user.shellBellCount??1))));if(healed>0){user.hp+=healed;say(b,`${user.name} 조개껍질방울 HP +${healed}`);emit(b,{type:'heal',side:sideOf(b,user),amount:healed,hp:user.hp});}}
         if(i>0)emit(b,{type:'move',side:sideOf(b,user),name:move.name,multiHit:true});
-        emit(b,{type:'damage',side:sideOf(b,target),amount:actual,hp:target.hp,critical});activateSitrusBerry(b,target);activateOranBerry(b,target);activateSitrusBerry(b,target);activateOranBerry(b,target);
-        say(b,`${target.name}에게 ${actual} 피해${critical?' (급소!)':''}`);
+        emit(b,{type:'damage',side:sideOf(b,target),amount:actual,hp:target.hp,critical,superCritical});activateSitrusBerry(b,target);activateOranBerry(b,target);activateSitrusBerry(b,target);activateOranBerry(b,target);
+        say(b,`${target.name}에게 ${actual} 피해${superCritical?' (SUPER CRITICAL HIT!)':critical?' (급소!)':''}`);
       }
       say(b,`총 ${landed}회 명중!`);
     }else{
-      const {damage,critical}=move.oneHitKo?{damage:target.hp,critical:false}:move.currentHpFraction?{damage:Math.max(1,Math.floor(target.hp*move.currentHpFraction)),critical:false}:damageRoll(user,target,{...move,power:Math.round(scaledPower)},{rng:b.rng});
+      const {damage,critical,superCritical}=move.oneHitKo?{damage:target.hp,critical:false,superCritical:false}:move.currentHpFraction?{damage:Math.max(1,Math.floor(target.hp*move.currentHpFraction)),critical:false,superCritical:false}:damageRoll(user,target,{...move,power:Math.round(scaledPower)},{rng:b.rng});
     const actual=applyAttackDamage(b,target,damage);damageDealt+=actual;
-    emit(b,{type:'damage',side:sideOf(b,target),amount:actual,hp:target.hp,critical});activateSitrusBerry(b,target);activateOranBerry(b,target);activateSitrusBerry(b,target);activateOranBerry(b,target);
+    emit(b,{type:'damage',side:sideOf(b,target),amount:actual,hp:target.hp,critical,superCritical});activateSitrusBerry(b,target);activateOranBerry(b,target);activateSitrusBerry(b,target);activateOranBerry(b,target);
     if(move.drain){const healed=Math.min(user.stats.hp-user.hp,Math.max(1,Math.floor(actual*move.drain)));user.hp+=healed;say(b,`${user.name} HP +${healed}`);emit(b,{type:'heal',side:sideOf(b,user),amount:healed,hp:user.hp});}
-    if(user.shellBell&&actual>0){const healed=Math.min(user.stats.hp-user.hp,Math.max(1,Math.floor(actual*0.05*(user.shellBellCount??1))));if(healed>0){user.hp+=healed;say(b,`${user.name} 조개껍질방울 HP +${healed}`);emit(b,{type:'heal',side:sideOf(b,user),amount:healed,hp:user.hp});}}say(b,`${target.name}에게 ${actual} 피해${critical?' (급소!)':''}`);
+    if(user.shellBell&&actual>0){const healed=Math.min(user.stats.hp-user.hp,Math.max(1,Math.floor(actual*0.05*(user.shellBellCount??1))));if(healed>0){user.hp+=healed;say(b,`${user.name} 조개껍질방울 HP +${healed}`);emit(b,{type:'heal',side:sideOf(b,user),amount:healed,hp:user.hp});}}say(b,`${target.name}에게 ${actual} 피해${superCritical?' (SUPER CRITICAL HIT!)':critical?' (급소!)':''}`);
     }
   }
   if(move.boostOnHit&&roll(b.rng)<(move.boostChance??1)){for(const [stat,n] of Object.entries(move.boostOnHit)){const before=user.stages[stat]||0;user.stages[stat]=clamp(before+n,-RULES.stageLimit,RULES.stageLimit);if(before!==user.stages[stat])emit(b,{type:'statChange',side:sideOf(b,user),stat,change:user.stages[stat]-before});}say(b,`${user.name}의 능력치가 상승했다!`);}
