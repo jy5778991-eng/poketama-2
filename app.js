@@ -340,7 +340,7 @@ const ACHIEVEMENTS=[
  ["dexCaught50","중급트레이너","포켓몬 도감 포획 50종 이상"],
  ["dexCaught80","엘리트 트레이너","포켓몬 도감 포획 80종 이상"],
  ["dexCaught100","마스터 트레이너","포켓몬 도감 포획 100종 이상"],
- ["dexCaught140","전설 트레이너","포켓몬 도감 포획 140종 이상"],
+ ["dexCaught140","전설 트레이너","포켓몬 도감 포획 130종 이상"],
  ["dexSeenAll","도감 완…성??","게임에 등장하는 모든 포켓몬 발견"],
  ["dexCaughtAll","도감 완성","게임에 등장하는 모든 포켓몬 포획"],
  ["rocketCatch100","로켓단","포켓몬 포획 누적 100회 달성"],
@@ -460,7 +460,7 @@ function recordEggHatch(){achievementData.eggs++;saveAchievements();if(achieveme
 function checkMoneyAchievement(){if(progress.money>=999999)earnAchievement('money999999');}
 function checkIVAchievement(iv){if(iv&&EV_STATS.every(k=>iv[k]===16))earnAchievement('perfectIV');}
 function checkEVAchievement(ev){if(ev&&EV_STATS.reduce((n,k)=>n+(ev[k]||0),0)>=240)earnAchievement('maxEV');}
-function checkDexAchievements(){const has=d=>caughtSpecies.has(d);const count=DEX_CATALOG.filter(p=>has(p.dex)).length;for(const n of [10,30,50,80,100,140])if(count>=n)earnAchievement('dexCaught'+n);if([144,145,146].every(has))earnAchievement('birds');if([133,134,135,136].every(has))earnAchievement('eevees');if([133,134,135,136,196,197].every(has))earnAchievement('eevees2');if([91,95].every(has))earnAchievement('blackNintendo');if([150,151].every(has))earnAchievement('dna');if(DEX_CATALOG.length&&DEX_CATALOG.every(p=>seenPokemon.has(p.dex)))earnAchievement('dexSeenAll');if(DEX_CATALOG.length&&DEX_CATALOG.every(p=>caughtSpecies.has(p.dex)))earnAchievement('dexCaughtAll');}
+function checkDexAchievements(){const has=d=>caughtSpecies.has(d);const count=DEX_CATALOG.filter(p=>has(p.dex)).length;for(const n of [10,30,50,80,100,130])if(count>=n)earnAchievement(n===130?'dexCaught140':'dexCaught'+n);if([144,145,146].every(has))earnAchievement('birds');if([133,134,135,136].every(has))earnAchievement('eevees');if([133,134,135,136,196,197].every(has))earnAchievement('eevees2');if([91,95].every(has))earnAchievement('blackNintendo');if([150,151].every(has))earnAchievement('dna');if(DEX_CATALOG.length&&DEX_CATALOG.every(p=>seenPokemon.has(p.dex)))earnAchievement('dexSeenAll');if(DEX_CATALOG.length&&DEX_CATALOG.every(p=>caughtSpecies.has(p.dex)))earnAchievement('dexCaughtAll');}
 function recordCatchAchievement(dex,ball){achievementData.catches=(achievementData.catches||0)+1;saveAchievements();earnAchievement('firstCatch');if(achievementData.catches>=100)earnAchievement('rocketCatch100');if(dex===145)earnAchievement('zapdos');if(dex===146)earnAchievement('moltres');if(dex===144)earnAchievement('articuno');if(dex===150)earnAchievement('mewtwo');if(dex===151)earnAchievement('mew');if(ball==='masterBall')earnAchievement('masterBallCatch');if(ball==='masterBall'&&!LEGENDARY_DEX.has(dex))earnAchievement('nonLegendMasterBall');if(ball==='quickBall')earnAchievement('quickBallCatch');if(LEGENDARY_DEX.has(dex)&&ball==='pokeBall')earnAchievement('legendPokeBall');if(ball==='ultraBall'&&!LEGENDARY_DEX.has(dex)&&!RARE_DEX.has(dex)&&!HYPER_DEX.has(dex)&&!EVOLVED_DEX.has(dex))earnAchievement('normalUltraBall');checkDexAchievements();}
 function showAchievements(){const layer=document.createElement('div');layer.className='party-summary-overlay';const panel=document.createElement('section');panel.className='party-summary-panel';panel.style.maxHeight='80vh';panel.style.overflowY='auto';const h=document.createElement('h2');h.textContent='🏆 업적 '+achievementData.earned.length+'/'+ACHIEVEMENTS.length;panel.append(h);for(const [id,name,desc] of ACHIEVEMENTS){const p=document.createElement('p');p.textContent=(achievementData.earned.includes(id)?'✅ ':'🔒 ')+name+' — '+desc;panel.append(p);}const btn=document.createElement('button');btn.className='party-summary-close';btn.textContent='닫기';btn.onclick=()=>layer.remove();panel.append(btn);layer.append(panel);document.body.append(layer);}
 
@@ -2391,7 +2391,7 @@ function restoreHistoricalAchievements(){
  mark('mew',historicCaught.has(151));
  mark('dexSeenAll',DEX_CATALOG.length>0&&DEX_CATALOG.every(p=>historicSeen.has(p.dex)));
  const historicDexCount=DEX_CATALOG.filter(p=>historicCaught.has(p.dex)).length;
- for(const n of [10,30,50,80,100,140])mark('dexCaught'+n,historicDexCount>=n);
+ for(const n of [10,30,50,80,100,130])mark(n===130?'dexCaught140':'dexCaught'+n,historicDexCount>=n);
  mark('dexCaughtAll',DEX_CATALOG.length>0&&DEX_CATALOG.every(p=>historicCaught.has(p.dex)));
  for(const [id] of ACHIEVEMENTS){
   if(!id.startsWith('evo:'))continue;
