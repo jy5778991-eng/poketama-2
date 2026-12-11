@@ -1130,10 +1130,10 @@ async function processPartyGrowth(events){
      }
      const known=learnsetForDex(member.dex)||[];
      for(const info of known.filter(m=>m.level===level&&MOVES[m.id]&&!member.moves.includes(m.id))){
-      if(member.moves.length<4){member.moves.push(info.id);await showLearnedMoveNotice(member.name,info.id);}
+      if(member.moves.length<4){member.moves.push(info.id);if(info.id==='hypnosis')earnAchievement('hypnosis');await showLearnedMoveNotice(member.name,info.id);}
       else{
        const remove=await resolveMoveChoice(info.id,{member});
-       if(remove!==null){member.moves.splice(member.moves.indexOf(remove),1,info.id);await showLearnedMoveNotice(member.name,info.id);}
+       if(remove!==null){member.moves.splice(member.moves.indexOf(remove),1,info.id);if(info.id==='hypnosis')earnAchievement('hypnosis');await showLearnedMoveNotice(member.name,info.id);}
       }
       appendAdventureLog('📖 '+member.name+' 기술 학습: '+MOVES[info.id].name);
      }
@@ -1696,12 +1696,12 @@ function showLearnedMoveNotice(name,id){
 }
 async function learnOneMove(id){
  if(!canLearnNow(id)||playerMoves.includes(id))return;
- if(playerMoves.length<4){playerMoves.push(id);updateBattleMoves();await showLearnedMoveNotice(getForm(chosen,progress.level).name,id);return;}
+ if(playerMoves.length<4){playerMoves.push(id);if(id==='hypnosis')earnAchievement('hypnosis');updateBattleMoves();await showLearnedMoveNotice(getForm(chosen,progress.level).name,id);return;}
  const oldId=await resolveMoveChoice(id);
  if(oldId===null)return; // A skipped move remains available in the recall menu.
  const index=playerMoves.indexOf(oldId);
  if(index<0)return;
- playerMoves.splice(index,1,id);updateBattleMoves();await showLearnedMoveNotice(getForm(chosen,progress.level).name,id);
+ playerMoves.splice(index,1,id);if(id==='hypnosis')earnAchievement('hypnosis');updateBattleMoves();await showLearnedMoveNotice(getForm(chosen,progress.level).name,id);
 }
 async function processLearnQueue(queue){
  if(!queue.length)return;
@@ -2355,6 +2355,8 @@ function restoreHistoricalAchievements(){
  mark('reroll50',achievementData.rerolls>=50);
  mark('reroll10000',moneyHistory.some(e=>String(e.reason).startsWith('랜덤보상 리롤 ')&&Number(e.delta)<=-10000));
  mark('firstCompanion',companions.length>0);
+  // Restore the badge for Pokémon that already know Hypnosis.
+  mark('hypnosis',playerMoves.includes('hypnosis')||companions.some(mon=>Array.isArray(mon.moves)&&mon.moves.includes('hypnosis')));
  mark('trainer100',achievementData.trainerWins>=100);
  mark('center200',achievementData.centerUses>=200);
  mark('run100',achievementData.runs>=100);
