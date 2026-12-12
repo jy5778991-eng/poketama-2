@@ -4266,7 +4266,7 @@ function setup(){
  },{onboarding});}catch(e){if(!onboarding)alert('온라인 랭킹을 열지 못했어: '+(e?.message||e));else console.warn('첫 랭킹 등록 안내를 열지 못했어.',e);}}
  $('openCommunication').addEventListener('click',()=>openRanking());
  async function openDataTransfer(){try{
-  const {openPota2Transfer}=await import('./js/data-transfer.js?v=20261212-1');
+  const {openPota2Transfer}=await import('./js/data-transfer.js?v=20261212-2');
   openPota2Transfer();
  }catch(e){alert('데이터 이전 창을 열지 못했어: '+(e?.message||e));}}
  $('openDataTransfer')?.addEventListener('click',openDataTransfer);
