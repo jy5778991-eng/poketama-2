@@ -20,7 +20,11 @@ function panel(title,body,actions=[],code=''){
  Object.assign(content.style,{width:'min(440px,100%)',padding:'22px',maxHeight:'90vh',overflowY:'auto',boxSizing:'border-box'});
  content.setAttribute('role','dialog');content.setAttribute('aria-modal','true');
  const heading=document.createElement('h2');heading.textContent=title;
- const msg=document.createElement('p');msg.textContent=body;msg.style.whiteSpace='pre-line';
+ const msg=document.createElement('p');msg.style.whiteSpace='pre-line';
+ for(const part of body.split(/(\(주의\))/g)){
+  if(part==='(주의)'){const warning=document.createElement('strong');warning.style.color='#c94b4b';warning.textContent=part;msg.append(warning);}
+  else msg.append(document.createTextNode(part));
+ }
  content.append(heading,msg);
  if(code){
   const field=document.createElement('input');
@@ -81,7 +85,7 @@ async function send(){
   localStorage.setItem(SENT_KEY,JSON.stringify({code,createdAt:Date.now()}));
   for(const key of localGameKeys())localStorage.removeItem(key);
   busy=false;
-  panel('✅ 이전 코드 발급', '새 기기의 포케타마2에서 「데이터 이전 → 코드로 데이터 받기」를 선택해.\n7일 안에 입력해야 해. 코드는 다른 사람에게 보여주지 마.\n현재 기기의 게임은 초기 화면으로 돌아가.',[
+  panel('✅ 이전 코드 발급', '새 기기의 포케타마2에서 「데이터 이전 → 데이터 서버에서 받기」를 선택해.\n7일 안에 입력해야 해. 코드는 다른 사람에게 보여주지 마.\n현재 기기의 게임은 초기 화면으로 돌아가.',[
    {text:'초기 화면으로',action:()=>location.reload()}
   ],code);
  }catch(e){status('데이터 전송 실패',String(e.message||e)+'\n기존 게임 데이터는 삭제하지 않았어.');}
@@ -132,9 +136,9 @@ export function openPota2Transfer(){
  const pending=readJSON(PENDING_KEY);
  const hasSave=!!localStorage.getItem(SAVE_KEY);
  panel('📦 기기 변경 · 데이터 이전',
-  '포케타마3처럼 12자리 코드를 사용해 다른 기기로 이전할 수 있어.\n세이브·도감·업적·명예의전당·랭킹 계정이 함께 이동해.\n\n주의: 서버에 보내면 현재 기기 데이터는 지워져. 코드는 7일간 유효하고 1회만 사용할 수 있어.',[
+  '기기 또는 브라우저를 변경하실 때 현재 게임 데이터를 다른 기기로 이전할 수 있습니다.\n세이브 데이터, 도감, 업적, 명예의전당, 랭킹 계정 정보가 함께 이전됩니다.\n\n(주의) 데이터를 서버로 보내면 현재 기기에서는 더 이상 해당 데이터를 사용하실 수 없습니다.\n\n(주의) 데이터 이전 코드는 1회만 사용 가능하며, 발급 후 7일 동안 유효합니다.\n\n(주의) 이전 완료 후 서버에 저장된 데이터는 삭제됩니다. 타인에게 이전 코드를 노출하지 마세요.',[
   ...(hasSave?[{text:'데이터 서버로 보내기',action:send}]:[]),
-  {text:pending?'이전 이어받기':'코드로 데이터 받기',action:receive},
+  {text:pending?'이전 이어받기':'데이터 서버에서 받기',action:receive},
   ...(code?[{text:'마지막 이전 코드 보기',action:()=>panel('발급한 이전 코드','새 기기에서 입력할 코드야.',[{text:'닫기'}],code)}]:[]),
   {text:'닫기'}
  ]);
