@@ -8,6 +8,7 @@ const NAME_KEY='poketama-2-ranking-nickname-v1';
 let clientPromise=null,overlay=null,tab='dex',selectedStarter='eevee',rankingRequestId=0;
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SUPABASE_URL)&&SUPABASE_ANON_KEY.length>20;
+export async function getRankingClient(){return client();}
 async function client(){
  if(!configured())throw new Error('온라인 랭킹 서버가 아직 연결되지 않았어. 관리자에게 서버 연결을 요청해줘.');
  if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.10').then(m=>m.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}}));
