@@ -92,43 +92,73 @@ async function send(){
 }
 async function receive(){
  if(busy)return;
- if(localStorage.getItem(SAVE_KEY)||localStorage.getItem('poketama-2-permanent-v1')||localStorage.getItem('poketama-2-achievements-v1')){
-  status('복원 불가','이 기기에 이미 게임 기록이 있어. 기존 데이터 덮어쓰기를 막기 위해, 빈 스타팅 화면에서만 이전할 수 있어.');return;
- }
  const pending=readJSON(PENDING_KEY);
- let code=pending?.code||'';
- if(!code){
-  code=prompt('기존 기기에서 발급한 12자리 데이터 이전 코드를 입력해줘.')||'';
+ if(!pending&&localGameKeys().length){
+  const confirmed=await new Promise(resolve=>panel('⚠️ 데이터 이전 확인',
+   '(주의) 현재 기기의 게임 데이터는 삭제되며, 이전받는 데이터로 대체됩니다.\n\n계속 진행하시겠습니까?',[
+    {text:'취소',action:()=>resolve(false)},
+    {text:'이전하기',action:()=>resolve(true)}
+   ]));
+  if(!confirmed)return;
  }
+ let code=pending?.code||'';
+ if(!code)code=prompt('기존 기기에서 발급한 12자리 데이터 이전 코드를 입력해 주세요.')||'';
  code=code.trim().toUpperCase();
  if(!code)return;
- if(!/^[A-F0-9]{12}$/.test(code)){status('코드 확인','영문 A~F와 숫자로 된 12자리 코드를 입력해줘.');return;}
+ if(!/^[A-F0-9]{12}$/.test(code)){status('코드 확인','영문 A~F와 숫자로 된 12자리 코드를 입력해 주세요.');return;}
  busy=true;
+ let db,previousSession=null,rotated=false,claimed=!!pending;
  try{
-  const db=await signedClient();
+  db=await signedClient();
   let payload=pending?.payload;
   if(!payload||pending.code!==code){
+   const {data:{session},error:sessionError}=await db.auth.getSession();
+   if(sessionError||!session)throw sessionError||Error('서버 계정 연결에 실패했습니다.');
+   const profile=await db.from('ranking_profiles').select('user_id').eq('user_id',session.user.id).maybeSingle();
+   if(profile.error)throw profile.error;
+   if(profile.data){
+    // Keep the existing ranking profile and its history under its original
+    // anonymous user. A fresh anonymous identity receives the incoming profile.
+    previousSession=session;
+    const fresh=await db.auth.signInAnonymously();
+    if(fresh.error)throw fresh.error;
+    rotated=true;
+    if(!fresh.data.session||fresh.data.session.user.id===session.user.id)throw Error('새 서버 계정을 생성하지 못했습니다.');
+   }
    const result=await db.rpc('pota2_transfer_claim',{p_code:code});
    if(result.error)throw result.error;
    payload=result.data;
    const save=JSON.parse(payload?.[SAVE_KEY]||'null');
    if(!save||typeof save!=='object'||typeof save.id!=='string'||!Number.isInteger(save.level)||save.level<1||save.level>100)
-    throw Error('서버의 포케타마2 저장 데이터가 올바르지 않아.');
+    throw Error('서버의 포케타마2 저장 데이터가 올바르지 않습니다.');
    localStorage.setItem(PENDING_KEY,JSON.stringify({code,payload}));
+   claimed=true;
   }
   const done=await db.rpc('pota2_transfer_finish',{p_code:code});
   if(done.error)throw done.error;
   if(done.data!==true)throw Error('서버 이전 완료 확인 실패');
-  // Apply only the original Pota2 localStorage keys; never overwrite auth tokens.
+  // Delete old game keys only after the server confirms the transfer.
+  for(const key of localGameKeys())localStorage.removeItem(key);
   for(const [key,value] of Object.entries(payload)){
    if(isGameKey(key)&&typeof value==='string')localStorage.setItem(key,value);
   }
   localStorage.removeItem(PENDING_KEY);
+  localStorage.removeItem(SENT_KEY);
   busy=false;
-  panel('✅ 데이터 이전 완료','포켓몬·도감·업적·명예의전당·랭킹 계정이 새 기기로 옮겨졌어. 게임을 다시 불러올게.',[
+  panel('✅ 데이터 이전 완료','포켓몬·도감·업적·명예의전당·랭킹 계정이 이전되었습니다. 게임을 다시 불러옵니다.',[
    {text:'게임 시작',action:()=>location.reload()}
   ]);
- }catch(e){status('데이터 복원 실패',String(e.message||e)+'\n복원이 중단됐다면 같은 코드로 다시 시도해줘.');}
+ }catch(e){
+  if(rotated&&!claimed&&previousSession){
+   try{
+    const restored=await db.auth.setSession({access_token:previousSession.access_token,refresh_token:previousSession.refresh_token});
+    if(restored.error)throw restored.error;
+   }catch(restoreError){
+    status('계정 연결 확인 필요',String(e.message||e)+'\n기존 계정 연결을 복구하지 못했습니다. 게임 데이터는 삭제하지 않았습니다.');return;
+   }
+  }
+  status('데이터 복원 실패',String(e.message||e)+'\n복원이 중단되었다면 같은 코드로 다시 시도해 주세요.');
+ }
 }
 export function openPota2Transfer(){
  if(busy)return;
